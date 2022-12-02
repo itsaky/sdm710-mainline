@@ -704,6 +704,11 @@
 	};
 };
 
+&ipa {
+	firmware-name = "qcom/sdm670/sargo/ipa_fws.mbn";
+	status = "okay";
+};
+
 &lpass_codec {
 	assigned-clocks = <&q6afecc LPASS_CLK_ID_INT_MCLK_0 LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
 	assigned-clock-rates = <9600000>;
