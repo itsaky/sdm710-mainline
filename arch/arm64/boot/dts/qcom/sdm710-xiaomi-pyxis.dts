@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0
+/*
+ * Device tree for Xiaomi Mi 9 Lite (xiaomi-pyxis), based largely on
+ * sdm670-google-sargo and downstream vendor kernel.
+ *
+ * Copyright (c) 2026, The Linux Foundation. All rights reserved.
+*/
 
 /dts-v1/;
 #include <dt-bindings/firmware/qcom,scm.h>
@@ -141,6 +147,133 @@
 			label = "Volume Up";
 			linux,code = <KEY_VOLUMEUP>;
 			gpios = <&pm660l_gpios 7 GPIO_ACTIVE_LOW>;
+		};
+	};
+
+	sound: sound {
+		compatible = "qcom,sdm660-internal-sndcard";
+		model = "Xiaomi Mi 9 Lite";
+
+		pinctrl-names = "default";
+		pinctrl-0 = <&cdc_pdm_default>,
+			    <&cdc_dmic_default>,
+			    <&pri_tdm_default>,
+			    <&sec_tdm_default>;
+
+		// AUDIO: WIP
+		audio-routing = "RX_BIAS", "MCLK",
+			"SPK_RX_BIAS", "MCLK",
+			"INT_LDO_H", "MCLK",
+			"RX_I2S_CLK", "MCLK",
+			"TX_I2S_CLK", "MCLK",
+			"AMIC1", "MIC BIAS1",
+			"AMIC2", "MIC BIAS2",
+			"AMIC3", "MIC BIAS1";
+
+		mm1-dai-link {
+			link-name = "MultiMedia1";
+
+			cpu {
+				sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA1>;
+			};
+		};
+
+		mm2-dai-link {
+			link-name = "MultiMedia2";
+
+			cpu {
+				sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA2>;
+			};
+		};
+
+		mm3-dai-link {
+			link-name = "MultiMedia3";
+
+			cpu {
+				sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA3>;
+			};
+		};
+
+		mm4-dai-link {
+			link-name = "MultiMedia4";
+
+			cpu {
+				sound-dai = <&q6asmdai MSM_FRONTEND_DAI_MULTIMEDIA4>;
+			};
+		};
+
+		voicemmode1-dai-link {
+			link-name = "VoiceMMode1";
+
+			cpu {
+				sound-dai = <&q6voicedai VOICEMMODE1>;
+			};
+		};
+
+		pri-tdm-tx-link {
+			link-name = "Primary TDM0 Capture";
+
+			cpu {
+				sound-dai = <&q6afedai PRIMARY_TDM_TX_0>;
+			};
+
+			platform {
+				sound-dai = <&q6routing>;
+			};
+
+			codec {
+				sound-dai = <&spk_amp 0>;
+			};
+		};
+
+		sec-tdm-rx-link {
+			link-name = "Secondary TDM0 Playback";
+
+			cpu {
+				sound-dai = <&q6afedai SECONDARY_TDM_RX_0>;
+			};
+
+			platform {
+				sound-dai = <&q6routing>;
+			};
+
+			codec {
+				sound-dai = <&spk_amp 0>;
+			};
+		};
+
+		int0-mi2s-rx-link {
+			link-name = "Internal MI2S Playback";
+
+			cpu {
+				sound-dai = <&q6afedai INT0_MI2S_RX>;
+			};
+
+			platform {
+				sound-dai = <&q6routing>;
+			};
+
+			codec {
+				sound-dai = <&pm660l_codec 0>,
+					    <&lpass_codec 0>;
+			};
+		};
+
+		int3-mi2s-tx-link {
+			link-name = "Internal MI2S Capture";
+
+			cpu {
+				sound-dai = <&q6afedai INT3_MI2S_TX>;
+			};
+
+			platform {
+				sound-dai = <&q6routing>;
+			};
+
+			codec {
+				sound-dai = <&pm660l_codec 1>,
+					    <&lpass_codec 1>;
+			};
 		};
 	};
 
@@ -474,7 +607,6 @@
 /* Touchscreen */
 &i2c9 {
 	status = "okay";
-	clock-frequency = <400000>;
 
 	touchscreen@38 {
 		compatible = "focaltech,ft5452";
@@ -606,7 +738,8 @@
 	vdd-1.3-rfa-supply = <&vreg_l6a_1p3>;
 	vdd-3.3-ch0-supply = <&vreg_l19a_3p3>;
 
-	qcom,snoc-host-cap-8bit-quirk;
+	// Firmware initializes but crashes the phone, no idea why
+	//qcom,snoc-host-cap-skip-quirk;
 	qcom,ath10k-calibration-variant = "xiaomi_pyxis";
 };
 
@@ -684,6 +817,9 @@
 };
 
 &lpi_tlmm {
+	gpio-reserved-ranges = <0 1>, <10 2>;
+	status = "okay";
+
 	sec_tdm_default: sec-tdm-default-state {
 		misc-pins {
 			pins = "gpio18", "gpio19";
@@ -718,6 +854,11 @@
 	monitored-battery = <&battery>;
 	power-supplies = <&pm660_charger>;
 	status = "okay";
+};
+
+&pm660_haptics {
+	status = "okay";
+	qcom,wave-play-rate-us = <2710>;
 };
 
 &pm660_rradc {
@@ -803,6 +944,69 @@
 	no-mmc;
 };
 
+/* Audio - WIP */
+&q6afedai {
+	dai@19 {
+		reg = <PRIMARY_TDM_TX_0>;
+
+		qcom,tdm-sync-mode = <0>;
+		qcom,tdm-sync-src = <1>;
+		qcom,tdm-data-out = <0>;
+		qcom,tdm-invert-sync = <0>;
+		qcom,tdm-data-delay = <1>;
+		qcom,tdm-data-align = <0>;
+	};
+
+	dai@28 {
+		reg = <SECONDARY_TDM_RX_0>;
+
+		qcom,tdm-sync-mode = <0>;
+		qcom,tdm-sync-src = <1>;
+		qcom,tdm-data-out = <0>;
+		qcom,tdm-invert-sync = <0>;
+		qcom,tdm-data-delay = <1>;
+		qcom,tdm-data-align = <0>;
+	};
+
+	dai@81 {
+		reg = <INT0_MI2S_RX>;
+		qcom,sd-lines = <0 1>;
+	};
+
+	dai@88 {
+		reg = <INT3_MI2S_TX>;
+		qcom,sd-lines = <0 1>;
+	};
+};
+
+&q6asmdai {
+	dai@0 {
+		reg = <0>;
+	};
+
+	dai@1 {
+		reg = <1>;
+	};
+
+	dai@2 {
+		reg = <2>;
+	};
+
+	dai@3 {
+		reg = <3>;
+	};
+};
+
+&q6core {
+	qcom,acdb-name = "qcom/sdm710/pyxis/Global_cal.acdb";
+};
+
+&q6voicedai {
+	dai@1 {
+		reg = <VOICEMMODE1>;
+	};
+};
+
 /* Global Clock Controller */
 &gcc {
 	protected-clocks = <GCC_QSPI_CORE_CLK>,
@@ -852,14 +1056,14 @@
 		ts-irq-pins {
 			pins = "gpio125";
 			function = "gpio";
-			drive-strength = <16>;
+			drive-strength = <10>;
 			bias-pull-up;
 		};
 
 		ts-reset-pins {
 			pins = "gpio5";
 			function = "gpio";
-			drive-strength = <16>;
+			drive-strength = <10>;
 			bias-pull-up;
 		};
 	};
@@ -868,70 +1072,17 @@
 		ts-irq-pins {
 			pins = "gpio125";
 			function = "gpio";
-			drive-strength = <16>;
-			bias-pull-down;
+			drive-strength = <10>;
+			bias-disable;
+			input-enable;
 		};
 
 		ts-reset-pins {
 			pins = "gpio5";
 			function = "gpio";
-			drive-strength = <16>;
-			bias-pull-down;
-		};
-	};
-
-	/* GPIOs for MicroSD */
-	sdcard_default: sdc2-default-state {
-		clk-pins {
-			pins = "sdc2_clk";
-			drive-strength = <16>;
-			bias-disable;
-		};
-
-		cmd-pins {
-			pins = "sdc2_cmd";
 			drive-strength = <10>;
-			bias-pull-up;
-		};
-
-		data-pins {
-			pins = "sdc2_data";
-			drive-strength = <10>;
-			bias-pull-up;
-		};
-
-		cd-pins {
-			pins = "gpio126";
-			function = "gpio";
-			drive-strength = <2>;
-			bias-pull-up;
-		};
-	};
-
-	sdcard_sleep: sdc2-sleep-state {
-		clk-pins {
-			pins = "sdc2_clk";
-			drive-strength = <2>;
 			bias-disable;
-		};
-
-		cmd-pins {
-			pins = "sdc2_cmd";
-			drive-strength = <2>;
-			bias-pull-up;
-		};
-
-		data-pins {
-			pins = "sdc2_data";
-			drive-strength = <2>;
-			bias-pull-up;
-		};
-
-		cd-pins {
-			pins = "gpio126";
-			function = "gpio";
-			drive-strength = <2>;
-			bias-disable;
+			input-enable;
 		};
 	};
 
@@ -1071,6 +1222,13 @@
 		output-disable;
 	};
 
+	/* MicroSD card-detect*/
+	sdcard_default: sdc2-cd {
+		pins = "gpio126";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
 };
 
 /* USB: Only USB2.0 because Xiaomi are cheapskates */
@@ -1080,10 +1238,11 @@
 };
 
 &usb_1_dwc3 {
-	dr_mode = "peripheral";
+	dr_mode = "dual";
 	phys = <&usb_1_hsphy>;
 	phy-names = "usb2-phy";
 	maximum-speed = "high-speed";
+	usb-role-switch;
 };
 
 &usb_1_hsphy {
@@ -1119,10 +1278,10 @@
 
 &gpu {
 	status = "okay";
-    
-	zap-shader {
-		firmware-name = "qcom/sdm710/pyxis/a615_zap.mbn";
-	};
+};
+
+&gpu_zap_shader {
+	firmware-name = "qcom/sdm710/pyxis/a615_zap.mbn";
 };
 
 &venus {
