@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-2.0
+/*
+ * Minimal boot DTS for Realme 3 Pro (RMX1851)
+ * Goal: get any console output at all.
+ *
+ * Deliberately minimal — only what is needed to boot and see output.
+ * Add hardware nodes one at a time after confirmed boot.
+ */
+
+/dts-v1/;
+#include "sdm710.dtsi"
+
+/ {
+	model = "Realme 3 Pro";
+	compatible = "realme,rmx1851", "qcom,sdm670";
+
+	aliases {
+		serial0 = &uart12;
+	};
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+
+	/*
+	 * Memory stub — ABL fills in real size at boot.
+	 */
+	memory@0 {
+		device_type = "memory";
+		reg = <0x0 0x0 0x0 0x0>;
+	};
+
+	/*
+	 * Minimal reserved memory — only the regions that will
+	 * cause an immediate crash if the kernel touches them.
+	 * Specifically: TZ/hypervisor and modem regions.
+	 * Everything else omitted for now.
+	 */
+	reserved-memory {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* TrustZone — touching this causes instant secure fault */
+		removed_region: removed@85fc0000 {
+			reg = <0x0 0x85fc0000 0x0 0x04940000>;
+			no-map;
+		};
+
+		/* Modem — must be reserved or kernel corrupts firmware */
+		modem_region: modem@8b000000 {
+			reg = <0x0 0x8b000000 0x0 0x09600000>;
+			no-map;
+		};
+
+		/*
+		 * ramoops — also defined in cmdline for earlier capture.
+		 * Having it in both DTS and cmdline is safe — cmdline wins
+		 * for early panics, DTS driver handles later ones.
+		 */
+		ramoops: ramoops@b7e00000 {
+			compatible = "ramoops";
+			reg = <0x0 0xb7e00000 0x0 0x00400000>;
+			record-size  = <0x00040000>;
+			console-size = <0x00100000>;
+			pmsg-size    = <0x00200000>;
+			ftrace-size  = <0x0>;
+		};
+	};
+};
+
+/* Enable UART for console output */
+&uart12 {
+	status = "okay";
+};
+
+/* QUP wrapper must be enabled for uart12 to work */
+&qupv3_id_1 {
+	status = "okay";
+};
