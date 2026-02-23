@@ -113,6 +113,34 @@
 				clock-frequency = <38400000>;
 		};
     	};
+
+     	ts_1p8_supply: ts-1p8-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "ts_1p8_supply";
+
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+
+		gpio = <&tlmm 49 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+	};
+
+	vph_pwr: vph-pwr-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vph_pwr";
+		regulator-min-microvolt = <3312000>;
+		regulator-max-microvolt = <3312000>;
+
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	vreg_s2b_1p05: vreg-s2b-regulator {
+        	compatible = "regulator-fixed";
+	        regulator-name = "vreg_s2b";
+        	regulator-min-microvolt = <1050000>;
+	        regulator-max-microvolt = <1050000>;
+    	};
 };
 
 &apps_rsc {
