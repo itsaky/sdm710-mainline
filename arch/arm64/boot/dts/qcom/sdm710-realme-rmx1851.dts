@@ -381,3 +381,19 @@
 &uart12 {
 	status = "okay";
 };
+
+&mdss {
+    status = "disabled";
+};
+
+&mdss_mdp {
+    status = "disabled";
+};
+
+&mdss_dsi0 {
+    status = "disabled";
+};
+
+&mdss_dsi0_phy {
+    status = "disabled";
+};
