@@ -98,6 +98,14 @@
 			reg = <0 0x9c000000 0 0x2300000>;
 			no-map;
 		};
+
+		ramoops@b0000000 {
+			compatible = "ramoops";
+			reg = <0 0xb0000000 0 0x400000>;
+			record-size = <0x40000>;
+			console-size = <0x40000>;
+			ftrace-size = <0>;
+		};
 	};
 
 	clocks {
@@ -114,7 +122,7 @@
 		};
     	};
 
-     	ts_1p8_supply: ts-1p8-regulator {
+	ts_1p8_supply: ts-1p8-regulator {
 		compatible = "regulator-fixed";
 		regulator-name = "ts_1p8_supply";
 
@@ -136,7 +144,7 @@
 	};
 
 	vreg_s2b_1p05: vreg-s2b-regulator {
-        	compatible = "regulator-fixed";
+		compatible = "regulator-fixed";
 	        regulator-name = "vreg_s2b";
         	regulator-min-microvolt = <1050000>;
 	        regulator-max-microvolt = <1050000>;
