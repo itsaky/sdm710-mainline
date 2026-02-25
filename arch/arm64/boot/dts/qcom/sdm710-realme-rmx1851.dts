@@ -41,7 +41,7 @@
 
 		framebuffer0: framebuffer@9c000000 {
 			compatible = "simple-framebuffer";
-			reg = <0 0x9c000000 0 (1080 * 2340 * 4)>;
+			reg = <0x00 0x9c000000 0x00 (1080 * 2340 * 4)>;
 			width = <1080>;
 			height = <2340>;
 			stride = <(1080 * 4)>;
@@ -94,8 +94,13 @@
 			no-map;
 		};
 
-		framebuffer-region@9c000000 {
+		/*framebuffer-region@9c000000 {
 			reg = <0 0x9c000000 0 0x2300000>;
+			no-map;
+		};*/
+
+		cont_splash_mem: memory@9c000000 {
+			reg = <0x0 0x9c000000 0x0 (1080 * 2340 * 4)>;
 			no-map;
 		};
 
