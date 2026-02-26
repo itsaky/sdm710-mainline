@@ -45,7 +45,7 @@
 			width = <1080>;
 			height = <2340>;
 			stride = <(1080 * 4)>;
-			format = "a8r8g8b8";
+			format = "x8r8g8b8";
 			status = "okay";
 		};
 	};
