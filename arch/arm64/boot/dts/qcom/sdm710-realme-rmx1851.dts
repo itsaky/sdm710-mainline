@@ -37,7 +37,7 @@
 		#size-cells = <2>;
 		ranges;
 
-		stdout-path = "framebuffer0";
+		stdout-path = "/chosen/framebuffer@9c000000:115200n8";
 
 		framebuffer0: framebuffer@9c000000 {
 			compatible = "simple-framebuffer";
