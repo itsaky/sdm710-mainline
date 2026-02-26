@@ -31,7 +31,7 @@
 	aliases { };
 
 	chosen {
-		bootargs = "regulator_ignore_unused pd_ignore_unused earlycon=msm_geni_serial,0xA90000 console=ttyMSM0,115200n8 printk.disable_uart=0";
+		bootargs = "regulator_ignore_unused pd_ignore_unused earlycon=msm_geni_serial,0xA90000 console=ttyMSM0,115200n8 nokaslr panic_on_oops=1 printk.devkmsg=on";
 
 		#address-cells = <2>;
 		#size-cells = <2>;
