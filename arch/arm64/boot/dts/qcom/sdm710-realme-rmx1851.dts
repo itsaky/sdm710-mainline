@@ -110,6 +110,8 @@
     			record-size = <0x40000>;
     			console-size = <0x200000>;
 	    		ftrace-size = <0>;
+			pmsg-size = <0x80000>;
+    			no-map;
 		};
 	};
 
