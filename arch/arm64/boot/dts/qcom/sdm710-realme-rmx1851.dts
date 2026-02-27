@@ -147,7 +147,7 @@
 
 	chosen {
 
-		bootargs = "";
+		bootargs = "hung_task_panic=1 hung_task_timeout_secs=30 init=/bin/sh";
 
 		#address-cells = <2>;
 		#size-cells = <2>;
