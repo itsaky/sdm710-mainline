@@ -63,12 +63,12 @@
 #define HAP_RES_CAL_PERIOD_MIN		4
 #define HAP_RES_CAL_PERIOD_MAX		32
 
-#define HAP_VMAX_CFG_REG			0x51
+#define HAP_VMAX_CFG_REG		0x51
 #define HAP_VMAX_OVD_BIT		BIT(6)
 #define HAP_VMAX_MASK			GENMASK(5, 1)
 #define HAP_VMAX_SHIFT			1
 
-#define HAP_ILIM_CFG_REG			0x52
+#define HAP_ILIM_CFG_REG		0x52
 #define HAP_ILIM_SEL_MASK		BIT(0)
 #define HAP_ILIM_400_MA			0
 #define HAP_ILIM_800_MA			1
@@ -81,7 +81,7 @@
 
 #define HAP_RATE_CFG1_REG		0x54
 #define HAP_RATE_CFG1_MASK		GENMASK(7, 0)
-#define HAP_RATE_CFG2_SHIFT		8 // As CFG2 is the most significant byte
+#define HAP_RATE_CFG2_SHIFT		8
 
 #define HAP_RATE_CFG2_REG		0x55
 #define HAP_RATE_CFG2_MASK		GENMASK(3, 0)
@@ -92,7 +92,7 @@
 #define HAP_BRAKE_REG			0x5C
 #define HAP_BRAKE_PAT_MASK		0x3
 
-#define HAP_WF_REPEAT_REG			0x5E
+#define HAP_WF_REPEAT_REG		0x5E
 #define WF_REPEAT_MASK			GENMASK(6, 4)
 #define WF_REPEAT_SHIFT			4
 #define WF_REPEAT_MIN			1
@@ -148,7 +148,7 @@ enum hap_play_control {
  *
  * @dev: Our device parent.
  * @regmap: Register map for the hardware block.
- * @input_dev: The input device used to receive events.
+ * @haptics_input_dev: The input device used to receive events.
  * @work: Work struct to play effects.
  * @base: Base address of the regmap.
  * @active: Atomic value used to track if haptics are currently playing.
@@ -407,9 +407,6 @@ static int spmi_haptics_write_buffer_config(struct spmi_haptics *haptics)
 				  HAP_WAVE_SAMP_LEN);
 }
 
-/*
- * spmi_haptics_write_wave_repeat() - write wave repeat values.
- */
 static int spmi_haptics_write_wave_repeat(struct spmi_haptics *haptics)
 {
 	u8 val, mask;
@@ -459,13 +456,18 @@ static irqreturn_t spmi_haptics_play_irq_handler(int irq, void *data)
 	return IRQ_HANDLED;
 }
 
-/*
+/**
+ * spmi_haptics_sc_irq_handler() - short circuit irq handler
  * Fires every ~50ms whilst the haptics are active.
  * If the SC_FLAG_BIT is set then that means there isn't a short circuit
  * and we just need to clear the IRQ to indicate that the device should
  * keep vibrating.
  *
  * Otherwise, it means a short circuit situation has occurred.
+ *
+ * @irq: irq number
+ * @data: haptics data
+ * Returns: IRQ_HANDLED
  */
 static irqreturn_t spmi_haptics_sc_irq_handler(int irq, void *data)
 {
@@ -500,7 +502,7 @@ static irqreturn_t spmi_haptics_sc_irq_handler(int irq, void *data)
 		return IRQ_HANDLED;
 
 	if (haptics->sc_count > SC_MAX_COUNT) {
-		dev_crit(haptics->dev, "Short circuit persists, disabling haptics\n");
+		dev_err(haptics->dev, "Short circuit persists, disabling haptics\n");
 		ret = spmi_haptics_module_enable(haptics, false);
 		if (ret < 0)
 			dev_err(haptics->dev, "Error disabling module, rc=%d\n", ret);
@@ -591,34 +593,30 @@ static int spmi_haptics_init(struct spmi_haptics *haptics)
 			return ret;
 	}
 
-	if (haptics->play_irq >= 0) {
-		dev_dbg(haptics->dev, "%s: Requesting play IRQ, irq: %d", __func__,
-			haptics->play_irq);
-		ret = devm_request_threaded_irq(haptics->dev, haptics->play_irq,
-			NULL, spmi_haptics_play_irq_handler, IRQF_ONESHOT,
-			"haptics_play_irq", haptics);
+	dev_dbg(haptics->dev, "%s: Requesting play IRQ, irq: %d", __func__,
+		haptics->play_irq);
+	ret = devm_request_threaded_irq(haptics->dev, haptics->play_irq,
+		NULL, spmi_haptics_play_irq_handler, IRQF_ONESHOT,
+		"haptics_play_irq", haptics);
 
-		if (ret < 0) {
-			dev_err(haptics->dev, "Unable to request play IRQ ret=%d\n", ret);
-			return ret;
-		}
-
-		/* use play_irq only for buffer mode */
-		if (haptics->play_mode != HAP_PLAY_BUFFER)
-			disable_irq(haptics->play_irq);
+	if (ret < 0) {
+		dev_err(haptics->dev, "Unable to request play IRQ ret=%d\n", ret);
+		return ret;
 	}
 
-	if (haptics->sc_irq >= 0) {
-		dev_dbg(haptics->dev, "%s: Requesting play IRQ, irq: %d", __func__,
-			haptics->play_irq);
-		ret = devm_request_threaded_irq(haptics->dev, haptics->sc_irq,
-			NULL, spmi_haptics_sc_irq_handler, IRQF_ONESHOT,
-			"haptics_sc_irq", haptics);
+	/* use play_irq only for buffer mode */
+	if (haptics->play_mode != HAP_PLAY_BUFFER)
+		disable_irq(haptics->play_irq);
 
-		if (ret < 0) {
-			dev_err(haptics->dev, "Unable to request sc IRQ ret=%d\n", ret);
-			return ret;
-		}
+	dev_dbg(haptics->dev, "%s: Requesting play IRQ, irq: %d", __func__,
+		haptics->play_irq);
+	ret = devm_request_threaded_irq(haptics->dev, haptics->sc_irq,
+		NULL, spmi_haptics_sc_irq_handler, IRQF_ONESHOT,
+		"haptics_sc_irq", haptics);
+
+	if (ret < 0) {
+		dev_err(haptics->dev, "Unable to request sc IRQ ret=%d\n", ret);
+		return ret;
 	}
 
 	return 0;
@@ -627,7 +625,6 @@ static int spmi_haptics_init(struct spmi_haptics *haptics)
 /**
  * spmi_haptics_enable - handler to start/stop vibration
  * @haptics: pointer to haptics struct
- * @enable: state to set
  * Returns: 0 on success, < 0 on failure
  */
 static int spmi_haptics_enable(struct spmi_haptics *haptics)
@@ -672,7 +669,6 @@ out:
 /**
  * spmi_haptics_enable - handler to start/stop vibration
  * @haptics: pointer to haptics struct
- * @enable: state to set
  * Returns: 0 on success, < 0 on failure
  */
 static int spmi_haptics_disable(struct spmi_haptics *haptics)
