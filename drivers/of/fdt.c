@@ -1144,6 +1144,23 @@ handle_cmdline:
 #endif
 #endif /* CONFIG_CMDLINE */
 
+#ifdef CONFIG_CMDLINE_DROP_DANGEROUS_ANDROID_OPTIONS
+       pr_err("Replacing dangerous cmdline options...");
+       {
+               char *dangerous;
+               dangerous = strstr(cmdline, "skip_initramfs");
+               if (dangerous)
+                       *dangerous = '_';
+               dangerous = strstr(cmdline, "root=");
+               if (dangerous)
+                       *dangerous = '_';
+               dangerous = strstr(cmdline, "init=");
+               if (dangerous)
+                       *dangerous = '_';
+       }
+       pr_err("Command line now is: %s\n", (char *)cmdline);
+#endif
+
 	pr_debug("Command line is: %s\n", (char *)cmdline);
 
 	return 0;
