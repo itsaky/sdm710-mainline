@@ -33,7 +33,7 @@
 
 
 #include "himax_common.h"
-    
+
 /*******Part0:LOG TAG Declear************************/
 #define TPD_PRINT_POINT_NUM 150
 #define TPD_DEVICE "touchpanel"
@@ -581,7 +581,7 @@ static void tp_touch_handle(struct touchpanel_data *ts)
 #ifdef TYPE_B_PROTOCOL
             else {
                 input_mt_slot(ts->input_dev, i);
-            
+
                 input_mt_report_slot_state(ts->input_dev, MT_TOOL_FINGER, 0);
             }
 #endif
@@ -794,8 +794,8 @@ static void tp_fw_update_work(struct work_struct *work)
         complete(&ts->fw_complete);
         return;
     }
-    
-    ts->panel_data.fw_name = "FW_HX83112A_NF_DSJM.img";
+
+    ts->panel_data.fw_name = "qcom/sdm710/rmx1851/FW_HX83112A_NF_DSJM.img";
 
     TPD_INFO("%s: fw_name = %s\n", __func__, ts->panel_data.fw_name);
 
@@ -1419,7 +1419,7 @@ static int init_parse_dts(struct device *dev, struct touchpanel_data *ts)
     rc = of_property_read_u32(np, "smooth_level", &val);
     if (rc) {
         TPD_DETAIL("smooth_level not specified\n");
-    } 
+    }
     else {
         ts->smooth_level = val;
     }
@@ -1446,7 +1446,7 @@ static int init_parse_dts(struct device *dev, struct touchpanel_data *ts)
     ts->hw_res.reset_gpio = desc_to_gpio(ts->hw_res.reset_gpiod);
 
     dev_set_drvdata(dev, ts);
-    
+
 
     ts->hw_res.pinctrl = devm_pinctrl_get(dev);
     if (IS_ERR_OR_NULL(ts->hw_res.pinctrl)) {
@@ -1651,7 +1651,7 @@ static int init_parse_dts(struct device *dev, struct touchpanel_data *ts)
 
     return 0;
 commandline_kazalloc_error:
-    return -1;	
+    return -1;
     // We can Add callback fuction here if necessary seprate some dts config for chip_data
 }
 
@@ -1893,7 +1893,7 @@ int tp_register_irq_func(struct touchpanel_data *ts)
             } else {
                 ts->client->irq = gpiod_to_irq(ts->hw_res.irq_gpiod);
                 TPD_INFO("%s, [irq info] irq_gpio is %d, ts->client->irq is %d\n", __func__, ts->hw_res.irq_gpio, ts->client->irq);
-            }  
+            }
         }
 
         ret = irq_get_trigger_type(ts->irq);
@@ -2227,7 +2227,7 @@ int register_common_touch_device(struct touchpanel_data *pdata)
     }
 
     //step 21 : createproc proc files interface
-    
+
 
     //step 22 : Other****
     ts->i2c_ready = true;
@@ -2260,8 +2260,8 @@ int register_common_touch_device(struct touchpanel_data *pdata)
     tp_register_times++;
     g_tp = ts;
     INIT_WORK(&ts->fw_update_work, tp_fw_update_work);
-    msleep(100); 
-    schedule_work(&ts->fw_update_work); 
+    msleep(100);
+    schedule_work(&ts->fw_update_work);
     TPD_INFO("%s : irq_gpio = %d, irq_flags = 0x%x, reset_gpio = %d\n",
         __func__, ts->hw_res.irq_gpio, ts->irq_flags, ts->hw_res.reset_gpio);
     complete(&ts->pm_complete);
