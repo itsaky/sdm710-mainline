@@ -81,7 +81,8 @@ static int lc898219xi_power_on(struct lc898219xi *lc898219xi)
 	if (regdata != 0xA5) {
 		dev_err(&client->dev, "communication error: regdata: %x \n",
 		        regdata);
-		return -1;
+		ret = -EIO;
+		goto err;
 	}
 
 	usleep_range(1000, 1010);
@@ -96,13 +97,19 @@ static int lc898219xi_power_on(struct lc898219xi *lc898219xi)
 			break;
 		} else if (retry >= 9) {
 			dev_err(&client->dev, "LSI wake up check failed");
-			return -1;
+			ret = -ETIMEDOUT;
+			goto err;
 		}
 		usleep_range(1000, 1010);
 	}
 
 	i2c_smbus_write_byte_data(client, 0x8C, 0xE9);
 
+	return ret;
+
+err:
+	regulator_bulk_disable(ARRAY_SIZE(lc898219xi_supply_names),
+				lc898219xi->supplies);
 	return ret;
 }
 
