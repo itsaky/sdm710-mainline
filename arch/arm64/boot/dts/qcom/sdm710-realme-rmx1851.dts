@@ -50,6 +50,8 @@
 	aliases {
 		hsuart0 = &uart6;
 		display0 = &framebuffer0;
+		mmc0 = &sdhc_1;
+		mmc1 = &sdhc_2;
 	};
 
 	reserved-memory {
