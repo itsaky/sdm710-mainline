@@ -15,6 +15,7 @@
 #include <linux/kernel.h>
 #include <linux/minmax.h>
 #include <linux/module.h>
+#include <linux/mutex.h>
 #include <linux/platform_device.h>
 #include <linux/pm_wakeirq.h>
 #include <linux/of.h>
@@ -361,6 +362,8 @@
 #define THERMAL_FCC_MAX					3000000
 #define THERMAL_FCC_STEP				500000
 
+#define CHARGE_CONTROL_POLL_MS				30000
+
 enum charger_status {
 	TRICKLE_CHARGE = 0,
 	PRE_CHARGE,
@@ -415,6 +418,16 @@ struct smb_chip {
 	u32 cdev_fcc_max;
 	u32 cdev_fcc_step;
 	int cooling_state;
+
+	/* Charge control (stop/resume by battery SoC) */
+	int charge_control_start_threshold;	/* resume at/below this %, default 0   */
+	int charge_control_end_threshold;	/* stop at/above this %,   default 100 */
+	bool charging_suspended;		/* true once we've paused charging     */
+	bool charging_master_enabled;		/* charging_enabled node; false = force off */
+	bool batt_psy_missing_logged;		/* rate-limit the "fg not found" log   */
+	struct delayed_work charge_control_work;
+	struct notifier_block psy_nb;
+	struct mutex lock;			/* serialise setter vs worker          */
 };
 
 static enum power_supply_property smb_properties[] = {
@@ -427,6 +440,8 @@ static enum power_supply_property smb_properties[] = {
 	POWER_SUPPLY_PROP_HEALTH,
 	POWER_SUPPLY_PROP_ONLINE,
 	POWER_SUPPLY_PROP_USB_TYPE,
+	POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD,
+	POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD,
 };
 
 static int smb_get_prop_usb_online(struct smb_chip *chip, int *val)
@@ -663,6 +678,146 @@ static int smb_get_prop_health(struct smb_chip *chip, int *val)
 	return 0;
 }
 
+static int smb_set_charging(struct smb_chip *chip, bool enable, bool *changed)
+{
+	return regmap_update_bits_check(chip->regmap,
+					chip->base + CHARGING_ENABLE_CMD,
+					CHARGING_ENABLE_CMD_BIT,
+					enable ? CHARGING_ENABLE_CMD_BIT : 0,
+					changed);
+}
+
+static ssize_t charging_enabled_show(struct device *dev,
+				     struct device_attribute *attr, char *buf)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_chip *chip = power_supply_get_drvdata(psy);
+
+	return sysfs_emit(buf, "%d\n", chip->charging_master_enabled ? 1 : 0);
+}
+
+static ssize_t charging_enabled_store(struct device *dev,
+				      struct device_attribute *attr,
+				      const char *buf, size_t count)
+{
+	struct power_supply *psy = dev_get_drvdata(dev);
+	struct smb_chip *chip = power_supply_get_drvdata(psy);
+	bool val;
+	int rc;
+
+	rc = kstrtobool(buf, &val);
+	if (rc)
+		return rc;
+
+	mutex_lock(&chip->lock);
+	chip->charging_master_enabled = val;
+	mutex_unlock(&chip->lock);
+
+	mod_delayed_work(system_wq, &chip->charge_control_work, 0);
+	return count;
+}
+static DEVICE_ATTR_RW(charging_enabled);
+
+static struct attribute *smb_extra_attrs[] = {
+	&dev_attr_charging_enabled.attr,
+	NULL,
+};
+
+static const struct attribute_group smb_extra_group = {
+	.attrs = smb_extra_attrs,
+};
+
+static int smb_set_charge_control_threshold(struct smb_chip *chip, bool start,
+					    int val)
+{
+	if (val < 0 || val > 100)
+		return -EINVAL;
+
+	mutex_lock(&chip->lock);
+	if (start)
+		chip->charge_control_start_threshold = val;
+	else
+		chip->charge_control_end_threshold = val;
+	dev_info(chip->dev,
+		 "charge control window: stop=%d%% resume=%d%%\n",
+		 chip->charge_control_end_threshold,
+		 chip->charge_control_start_threshold);
+	mutex_unlock(&chip->lock);
+
+	mod_delayed_work(system_wq, &chip->charge_control_work, 0);
+	return 0;
+}
+
+static void smb_charge_control_work(struct work_struct *work)
+{
+	struct smb_chip *chip = container_of(work, struct smb_chip,
+					     charge_control_work.work);
+	union power_supply_propval pval;
+	struct power_supply *batt;
+	int capacity, eff_start, usb_online = 0, rc;
+	bool want, changed = false, reschedule = false;
+
+	mutex_lock(&chip->lock);
+
+	if (!chip->charging_master_enabled) {
+		want = false;			/* master off: never charge */
+	} else if (chip->charge_control_end_threshold >= 100) {
+		want = true;			/* limiting disabled: always allow */
+		chip->charging_suspended = false;
+	} else {
+		smb_get_prop_usb_online(chip, &usb_online);
+		if (!usb_online)
+			goto out;		/* unplugged: leave bit as-is */
+
+		batt = power_supply_get_by_name("qcom-battery");
+		if (!batt) {
+			if (!chip->batt_psy_missing_logged) {
+				dev_info(chip->dev,
+					 "charge control: fuel gauge \"qcom-battery\" not found yet, retrying\n");
+				chip->batt_psy_missing_logged = true;
+			}
+			reschedule = true;
+			goto out;
+		}
+		chip->batt_psy_missing_logged = false;
+
+		rc = power_supply_get_property(batt,
+					       POWER_SUPPLY_PROP_CAPACITY, &pval);
+		power_supply_put(batt);
+		if (rc < 0) {
+			dev_dbg(chip->dev,
+				"charge control: capacity read failed: %d\n", rc);
+			reschedule = true;
+			goto out;
+		}
+		capacity = pval.intval;
+		eff_start = min(chip->charge_control_start_threshold,
+				chip->charge_control_end_threshold - 1);
+
+		if (capacity >= chip->charge_control_end_threshold)
+			chip->charging_suspended = true;
+		else if (capacity <= eff_start)
+			chip->charging_suspended = false;
+		/* else: hysteresis band -> hold */
+
+		want = !chip->charging_suspended;
+		reschedule = true;
+	}
+
+	smb_set_charging(chip, want, &changed);
+	if (changed) {
+		dev_info(chip->dev, "charge control: charging %s\n",
+			 want ? "enabled" : "paused");
+		power_supply_changed(chip->chg_psy);
+	}
+
+out:
+	mutex_unlock(&chip->lock);
+	if (reschedule)
+		schedule_delayed_work(&chip->charge_control_work,
+				      msecs_to_jiffies(CHARGE_CONTROL_POLL_MS));
+}
+
 static int smb_get_property(struct power_supply *psy,
 			     enum power_supply_property psp,
 			     union power_supply_propval *val)
@@ -692,6 +847,12 @@ static int smb_get_property(struct power_supply *psy,
 		return smb_get_prop_health(chip, &val->intval);
 	case POWER_SUPPLY_PROP_USB_TYPE:
 		return smb_apsd_get_charger_type(chip, &val->intval);
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
+		val->intval = chip->charge_control_start_threshold;
+		return 0;
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
+		val->intval = chip->charge_control_end_threshold;
+		return 0;
 	default:
 		dev_err(chip->dev, "invalid property: %d\n", psp);
 		return -EINVAL;
@@ -710,6 +871,10 @@ static int smb_set_property(struct power_supply *psy,
 					  USBIN_SUSPEND_BIT, !val->intval);
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
 		return smb_set_current_limit(chip, val->intval);
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
+		return smb_set_charge_control_threshold(chip, true, val->intval);
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
+		return smb_set_charge_control_threshold(chip, false, val->intval);
 	default:
 		dev_err(chip->dev, "No setter for property: %d\n", psp);
 		return -EINVAL;
@@ -722,6 +887,8 @@ static int smb_property_is_writable(struct power_supply *psy,
 	switch (psp) {
 	case POWER_SUPPLY_PROP_STATUS:
 	case POWER_SUPPLY_PROP_CURRENT_MAX:
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_START_THRESHOLD:
+	case POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD:
 		return 1;
 	default:
 		return 0;
@@ -1031,6 +1198,34 @@ static int smb_init_irq(struct smb_chip *chip, int *irq, const char *name,
 	return 0;
 }
 
+static int smb_psy_notifier_call(struct notifier_block *nb, unsigned long event,
+				 void *data)
+{
+	struct smb_chip *chip = container_of(nb, struct smb_chip, psy_nb);
+	struct power_supply *psy = data;
+
+	if (event != PSY_EVENT_PROP_CHANGED || !psy)
+		return NOTIFY_OK;
+
+	/* Only react to the battery (fuel gauge); our own USB psy would loop. */
+	if (psy->desc->type != POWER_SUPPLY_TYPE_BATTERY)
+		return NOTIFY_OK;
+
+	if (chip->charge_control_end_threshold >= 100)
+		return NOTIFY_OK;	/* feature disabled */
+
+	mod_delayed_work(system_wq, &chip->charge_control_work, 0);
+	return NOTIFY_OK;
+}
+
+static void smb_charge_control_teardown(void *data)
+{
+	struct smb_chip *chip = data;
+
+	power_supply_unreg_notifier(&chip->psy_nb);
+	cancel_delayed_work_sync(&chip->charge_control_work);
+}
+
 static int smb_probe(struct platform_device *pdev)
 {
 	struct power_supply_config supply_config = {};
@@ -1047,6 +1242,11 @@ static int smb_probe(struct platform_device *pdev)
 
 	chip->dev = &pdev->dev;
 	chip->name = pdev->name;
+
+	mutex_init(&chip->lock);
+	chip->charge_control_start_threshold = 0;
+	chip->charge_control_end_threshold = 100;
+	chip->charging_master_enabled = true;
 
 	chip->regmap = dev_get_regmap(pdev->dev.parent, NULL);
 	if (!chip->regmap)
@@ -1125,6 +1325,28 @@ static int smb_probe(struct platform_device *pdev)
 	if (rc)
 		return dev_err_probe(chip->dev, rc,
 				     "Failed to init status change work\n");
+
+	rc = devm_delayed_work_autocancel(chip->dev, &chip->charge_control_work,
+					  smb_charge_control_work);
+	if (rc)
+		return dev_err_probe(chip->dev, rc,
+				     "Failed to init charge control work\n");
+
+	chip->psy_nb.notifier_call = smb_psy_notifier_call;
+	rc = power_supply_reg_notifier(&chip->psy_nb);
+	if (rc)
+		return dev_err_probe(chip->dev, rc,
+				     "Failed to register power supply notifier\n");
+
+	rc = devm_add_action_or_reset(chip->dev, smb_charge_control_teardown,
+				      chip);
+	if (rc)
+		return rc;
+
+	rc = devm_device_add_group(&chip->chg_psy->dev, &smb_extra_group);
+	if (rc)
+		return dev_err_probe(chip->dev, rc,
+				     "Failed to add charging_enabled attribute\n");
 
 	if (power_supply_battery_info_has_prop(chip->batt_info,
 					       POWER_SUPPLY_PROP_CONSTANT_CHARGE_VOLTAGE_MAX)) {
