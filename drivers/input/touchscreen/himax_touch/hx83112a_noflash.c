@@ -4250,25 +4250,25 @@ static fw_update_state hx83112a_nf_fw_update(void *chip_data, const struct firmw
     struct chip_data_hx83112a_nf *chip_info = (struct chip_data_hx83112a_nf *)chip_data;
     const uint8_t *p_fw_id = NULL ;
 
+    if (!chip_info) {
+        TPD_INFO("Chip info is NULL\n");
+        return FW_UPDATE_ERROR;
+    }
+
+    if (!fw) {
+        TPD_INFO("fw is NULL\n");
+        return FW_UPDATE_ERROR;
+    }
+
     msleep(10);
 
-    if (fw) {
-        if (chip_info->g_fw_buf) {
-            chip_info->g_fw_len = fw->size;
-            memcpy(chip_info->g_fw_buf, fw->data, fw->size);
-            chip_info->g_fw_sta = true;
-        }
-    }
-    if (fw == NULL) {
-        TPD_INFO("fw is NULL\n");
+    if (chip_info->g_fw_buf) {
+        chip_info->g_fw_len = fw->size;
+        memcpy(chip_info->g_fw_buf, fw->data, fw->size);
+        chip_info->g_fw_sta = true;
     }
 
     p_fw_id = fw->data + 49172;
-
-    if (!chip_info) {
-        TPD_INFO("Chip info is NULL\n");
-        return 0;
-    }
 
     TPD_INFO("%s is called\n", __func__);
 
@@ -4432,6 +4432,7 @@ static int hx83112a_nf_tp_probe(struct spi_device *spi)
     struct chip_data_hx83112a_nf *chip_info = NULL;
     struct touchpanel_data *ts = NULL;
     uint32_t flashed_fw = 0;
+    fw_update_state fw_ret;
 
     int ret = -1;
 
@@ -4550,9 +4551,14 @@ static int hx83112a_nf_tp_probe(struct spi_device *spi)
  
     hx83112a_nf_irq_en_cnt = 1;
     
-    hx83112a_nf_fw_update(chip_info, ts->fw, 0);
+    fw_ret = hx83112a_nf_fw_update(chip_info, ts->fw, 0);
     release_firmware(ts->fw);
-    
+    ts->fw = NULL;
+    if (fw_ret == FW_UPDATE_ERROR) {
+        TPD_INFO("no usable touch firmware, giving up\n");
+        return -ENOENT;
+    }
+
     flashed_fw = hx83112a_nf_get_fw_id(chip_info);
     if (flashed_fw != fw_file_id) {
         TPD_INFO("OH NOES, FW ID IS INCORRECT, IS: 0x%x BUT SHOULD BE: 0x%x. NO MORE FLASHING! :(\n", flashed_fw, fw_file_id);
