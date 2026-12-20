@@ -4550,7 +4550,10 @@ static int hx83112a_nf_tp_probe(struct spi_device *spi)
     ts->skip_reset_in_resume = true;
  
     hx83112a_nf_irq_en_cnt = 1;
-    
+
+    /* tp_fw_update_work set ts->fw asynchronously; it must finish first */
+    flush_work(&ts->fw_update_work);
+
     fw_ret = hx83112a_nf_fw_update(chip_info, ts->fw, 0);
     release_firmware(ts->fw);
     ts->fw = NULL;
