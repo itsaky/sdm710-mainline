@@ -806,9 +806,9 @@
 	status = "okay";
 };
 
-// &lpi_tlmm {
-// 	status = "okay";
-// };
+&lpi_tlmm {
+	status = "disabled";
+};
 
 &lpass_codec {
 	clocks = <&q6afecc LPASS_CLK_ID_INT_MCLK_0 LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
