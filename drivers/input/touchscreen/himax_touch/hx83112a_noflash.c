@@ -4614,7 +4614,7 @@ static void hx83112a_nf_tp_remove(struct spi_device *spi)
 }
 
 static const struct spi_device_id tp_id[] = {
-    { TPD_DEVICE, 0 },
+    { "hx83112a_nf", 0 },
     { }
 };
 
