@@ -219,7 +219,10 @@
 		compatible = "qcom,sdm660-sndcard";
 		model = "Realme 3 Pro";
 
-		pinctrl-0 = <&ter_mi2s_active &ter_mi2s_sd0_active>;
+		pinctrl-0 = <&cdc_pdm_default>,
+			<&cdc_dmic_default>,
+			<&ter_mi2s_active>,
+			<&ter_mi2s_sd0_active>;
 		pinctrl-names = "default";
 
 		audio-routing =
@@ -834,7 +837,8 @@
 };
 
 &lpi_tlmm {
-	status = "disabled";
+	status = "okay";
+	gpio-reserved-ranges = <0 18>, <30 2>;
 };
 
 &i2c4 {
