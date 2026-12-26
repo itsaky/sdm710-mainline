@@ -216,17 +216,15 @@
 	};
 
 	sound {
-		compatible = "qcom,sdm660-internal-sndcard";
+		compatible = "qcom,sdm660-sndcard";
 		model = "Realme 3 Pro";
 
+		pinctrl-0 = <&ter_mi2s_active &ter_mi2s_sd0_active>;
+		pinctrl-names = "default";
+
 		audio-routing =
-			"Analog PDM_RX1", "Digital PDM_RX1",
-			"Analog PDM_RX2", "Digital PDM_RX2",
-			"Analog PDM_RX3", "Digital PDM_RX3",
-			"Digital LPASS_PDM_TX", "Analog PDM_TX",
-			"Analog AMIC2", "Analog MIC BIAS External2",
-			"Headphone Jack", "Analog HPH_L",
-			"Headphone Jack", "Analog HPH_R";
+			"LPASS_PDM_TX", "PDM_TX",
+			"AMIC2", "MIC BIAS External2";
 
 		mm1-dai-link {
 			link-name = "MultiMedia1";
@@ -278,6 +276,21 @@
 			codec {
 				sound-dai = <&lpass_codec 1>,
 					<&pm660l_codec 1>;
+			};
+		};
+
+		speaker-dai-link {
+			link-name = "Speaker Playback";
+			cpu {
+				sound-dai = <&q6afedai TERTIARY_MI2S_RX>;
+			};
+
+			platform {
+				sound-dai = <&q6routing>;
+			};
+
+			codec {
+				sound-dai = <&tfa9890_amp>;
 			};
 		};
 	};
@@ -708,6 +721,20 @@
 		bias-disable;
 		input-enable;
 	};
+
+	ter_mi2s_active: ter-mi2s-active-state {
+		pins = "gpio75", "gpio76";
+		function = "ter_mi2s";
+		drive-strength = <8>;
+		bias-disable;
+	};
+
+	ter_mi2s_sd0_active: ter-mi2s-sd0-active-state {
+		pins = "gpio77";
+		function = "ter_mi2s";
+		drive-strength = <8>;
+		bias-disable;
+	};
 };
 
 &usb_1 {
@@ -810,6 +837,19 @@
 	status = "disabled";
 };
 
+&i2c4 {
+	status = "okay";
+
+	tfa9890_amp: audio-codec@35 {
+		compatible = "nxp,tfa9890";
+		reg = <0x35>;
+		vddd-supply = <&vreg_l13a_1p8>;
+
+		#sound-dai-cells = <0>;
+		sound-name-prefix = "Speaker";
+	};
+};
+
 &lpass_codec {
 	clocks = <&q6afecc LPASS_CLK_ID_INT_MCLK_0 LPASS_CLK_ATTRIBUTE_COUPLE_NO>,
 		<&int_cdc_bclk>;
@@ -836,6 +876,11 @@
 };
 
 &q6afedai {
+	dai@14 {
+		reg = <TERTIARY_MI2S_RX>;
+		qcom,sd-lines = <0>;
+	};
+
 	dai@89 {
 		reg = <LPI_MI2S_RX_0>;
 		qcom,sd-lines = <0 1>;
