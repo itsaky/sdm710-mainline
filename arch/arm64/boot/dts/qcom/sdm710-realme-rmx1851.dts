@@ -227,7 +227,9 @@
 
 		audio-routing =
 			"LPASS_PDM_TX", "PDM_TX",
-			"AMIC2", "MIC BIAS External2";
+			"AMIC1", "MIC BIAS External1",
+			"AMIC2", "MIC BIAS External2",
+			"AMIC3", "MIC BIAS External1";
 
 		mm1-dai-link {
 			link-name = "MultiMedia1";
