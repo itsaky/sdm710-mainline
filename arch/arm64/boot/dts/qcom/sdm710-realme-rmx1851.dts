@@ -271,6 +271,14 @@
 			};
 		};
 
+		voicemmode1-dai-link {
+			link-name = "VoiceMMode1";
+
+			cpu {
+				sound-dai = <&q6voicedai VOICEMMODE1>;
+			};
+		};
+
 		int0-mi2s-dai-link {
 			link-name = "INT0 MI2S Playback";
 			cpu {
@@ -844,6 +852,16 @@
 
 &spmi_bus {
 	status = "okay";
+};
+
+&q6core {
+	qcom,acdb-name = "qcom/sdm710/Realme/rmx1851/acdb/18621/Global_cal.acdb";
+};
+
+&q6voicedai {
+	dai@1 {
+		reg = <VOICEMMODE1>;
+	};
 };
 
 &pm660_charger {
