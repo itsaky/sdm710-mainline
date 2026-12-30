@@ -148,6 +148,25 @@
 			no-map;
 		};
 
+		rmtfs_oembackup_lower_guard: rmtfs-oembackup-lower-guard@f6c02000 {
+			reg = <0 0xf6c02000 0 0x1000>;
+			no-map;
+		};
+
+		rmtfs_oembackup_mem: rmtfs-oembackup-mem@f6c03000 {
+			compatible = "qcom,rmtfs-mem";
+			reg = <0 0xf6c03000 0 0x100000>;
+			no-map;
+
+			qcom,client-id = <4>;
+			qcom,vmid = <QCOM_SCM_VMID_MSS_MSA>;
+		};
+
+		rmtfs_oembackup_upper_guard: rmtfs-oembackup-upper-guard@f6d03000 {
+			reg = <0 0xf6d03000 0 0x1000>;
+			no-map;
+		};
+
 		fastrpc_mem: fastrpc@98b00000 {
 			compatible = "shared-dma-pool";
 			reg = <0x0 0x98b00000 0x0 0x800000>;
