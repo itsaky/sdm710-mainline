@@ -116,7 +116,7 @@ static int hx83112a_1080_2340_prepare(struct drm_panel *panel)
 	return 0;
 }
 
-static int hx83112a_1080_2340_unprepare(struct drm_panel *panel)
+static int hx83112a_1080_2340_disable(struct drm_panel *panel)
 {
 	struct hx83112a_1080_2340 *ctx = to_hx83112a_1080_2340(panel);
 	struct device *dev = &ctx->dsi->dev;
@@ -124,10 +124,15 @@ static int hx83112a_1080_2340_unprepare(struct drm_panel *panel)
 
 	ret = hx83112a_1080_2340_off(ctx);
 	if (ret < 0)
-		dev_err(dev, "Failed to un-initialize panel: %d\n", ret);
+		dev_err(dev, "Failed to turn off panel: %d\n", ret);
 
+	return 0;
+}
+
+static int hx83112a_1080_2340_unprepare(struct drm_panel *panel)
+{
+	struct hx83112a_1080_2340 *ctx = to_hx83112a_1080_2340(panel);
 	gpiod_set_value_cansleep(ctx->reset_gpio, 1);
-
 	return 0;
 }
 
@@ -154,6 +159,7 @@ static int hx83112a_1080_2340_get_modes(struct drm_panel *panel,
 
 static const struct drm_panel_funcs hx83112a_1080_2340_panel_funcs = {
 	.prepare = hx83112a_1080_2340_prepare,
+	.disable = hx83112a_1080_2340_disable,
 	.unprepare = hx83112a_1080_2340_unprepare,
 	.get_modes = hx83112a_1080_2340_get_modes,
 };
